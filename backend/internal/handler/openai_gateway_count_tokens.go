@@ -126,6 +126,17 @@ func (h *OpenAIGatewayHandler) ResponsesInputTokens(c *gin.Context) {
 		return
 	}
 
+	finishRequest, trackErr := h.beginOpenAIAccountHTTPRequest(c, account.ID)
+	if trackErr != nil {
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+		return
+	}
+	defer finishRequest()
+	if gateErr := h.gatewayService.CheckAccountScheduling(c.Request.Context(), account.ID); gateErr != nil {
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+		return
+	}
+
 	if rejectSelectedAccountIfModerated(c, account.ID, nil, h.openAISecurityAuditError) {
 		return
 	}
@@ -310,6 +321,17 @@ func (h *OpenAIGatewayHandler) CountTokens(c *gin.Context) {
 			markOpsRoutingCapacityLimited(c)
 		}
 		h.anthropicErrorResponse(c, cls.Status, cls.ErrType, cls.Message)
+		return
+	}
+
+	finishRequest, trackErr := h.beginOpenAIAccountHTTPRequest(c, account.ID)
+	if trackErr != nil {
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+		return
+	}
+	defer finishRequest()
+	if gateErr := h.gatewayService.CheckAccountScheduling(c.Request.Context(), account.ID); gateErr != nil {
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
 		return
 	}
 
