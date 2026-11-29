@@ -1,12 +1,16 @@
-# Sub2API v0.2.25 fork: scheduling disable, account disconnect and relay tier billing
+# Sub2API v0.2.26 fork: scheduling disable, account disconnect and relay tier billing
 
-This fork's `v0.2.25-drainfix` branch is based exactly on the official `v0.2.25` tag at commit `348997267d756eab5729bb6b78a275a15d18796a`. The initial two production patches and regression tests were cherry-picked from `v0.2.24-drainfix`; the original production patch IDs are identical and there were no text conflicts. A separate follow-up moves prewarm cancellation allocation after its generation check, resolving a full-vet lostcancel finding without changing connection lifetime. Later upstream main commits are not included. The v0.2.21, v0.2.22, v0.2.23 and v0.2.24 fork branches remain separate and unchanged.
+This fork's `v0.2.26-drainfix` branch starts exactly at the official `v0.2.26` tag, commit `9494105c7e350937a61bd78b3f913a5a10867f58`, and ports the three maintained behaviors from `v0.2.25-drainfix`. It does not merge later upstream main. The original three production commits have identical stable patch IDs after the port. The prewarm cancellation ownership fix and earlier regression suites are retained. The only textual conflict was an obsolete frontend layout assertion: the official v0.2.26 test and markup are preserved instead of reverting them to v0.2.25. Older fork branches remain separate and unchanged.
+
+## Current v0.2.26 validation (2026-11-29)
+
+See [V0.2.26_PORT_VALIDATION.md](V0.2.26_PORT_VALIDATION.md) for fresh official-versus-fork test results, the interaction audit, release scope and deployment limits. Additional regressions exercise the new tools capability failover together with admission cleanup, incomplete terminal relay tiers, and the GPT-6.2 Astra Free Fast customer-charge contract. No production configuration, database migration or rotation code changes are introduced. The compiled release is identified by its own `BUILD_INFO.json` and `SHA256SUMS`, not the historical hashes below.
 
 ## Third maintained patch: chained Codex Fast billing (2026-11-25)
 
 The branch now also normalizes Codex OAuth client-facing `service_tier` declarations to the final outbound processing tier when the Codex echo is `default`, `auto` or missing. This prevents an API-key relay, including a loopback relay into another group on the same instance, from mistaking that placeholder for a genuine Standard downgrade. It does not change the canonical billing rules, raw upstream observations, group multipliers, Free Fast discounts or public API downgrade handling.
 
-See [SERVICE_TIER_RELAY_FIX.md](SERVICE_TIER_RELAY_FIX.md) for the causal chain, HTTP/WS boundaries, upstream PR provenance and current validation. The graceful scheduling toggle and explicit disconnect endpoint retain their original behavior. No new configuration switch, database migration or `multi_browser_rotation` change is required. Future upstream ports must retain these three behavioral requirements until each is incorporated upstream; do not apply an already-merged patch twice.
+See [SERVICE_TIER_RELAY_FIX.md](SERVICE_TIER_RELAY_FIX.md) for the causal chain, HTTP/WS boundaries, upstream PR provenance and historical v0.2.25 validation. The graceful scheduling toggle and explicit disconnect endpoint retain their original behavior. No new configuration switch, database migration or `multi_browser_rotation` change is required. Future upstream ports must retain these three behavioral requirements until each is incorporated upstream; do not apply an already-merged patch twice.
 
 ## Behavior
 
@@ -30,7 +34,7 @@ Each request/turn admission adds one lightweight database lookup by account prim
 
 The follow-up adds `POST /api/v1/admin/accounts/:id/disconnect`. It explicitly disables scheduling and cancels this instance's OpenAI gateway work, including idle Responses WebSockets. The original scheduling toggle remains graceful. See [ACCOUNT_DISCONNECT_API.md](ACCOUNT_DISCONNECT_API.md) for the contract, completion checks and instance scope.
 
-## Current v0.2.25 validation (2026-11-24)
+## Historical v0.2.25 validation (2026-11-24)
 
 See [V0.2.25_PORT_VALIDATION.md](V0.2.25_PORT_VALIDATION.md) for the source comparison, actual test results and known upstream test/race findings. This port retains identity header variables, WS identity isolation, group metadata synchronization, structured passthrough errors and compact retryable error codes. Core admission/disconnect race checks and all listed backend unit tests pass. Expanded race checks are not entirely green: two independent upstream race categories reproduce on the unmodified official tag. No upstream production code was changed to hide them. Full static analysis also identified an early-return path before prewarm cancellation ownership was transferred to the pool; allocation now occurs only after that generation check, with a real-socket regression proving completed prewarms remain usable and can later be aborted. A stale frontend layout assertion was updated to match the new official markup, without altering the page.
 
