@@ -1,4 +1,6 @@
-# Chained Codex service-tier billing fix (v0.2.25)
+# Chained Codex service-tier billing fix
+
+The unchanged production patch is retained on `v0.2.26-drainfix`. Current validation is in [V0.2.26_PORT_VALIDATION.md](V0.2.26_PORT_VALIDATION.md). The base, hashes, counts and release target below describe its original v0.2.25 introduction.
 
 ## Scope and invariant
 
