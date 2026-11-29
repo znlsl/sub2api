@@ -1,6 +1,6 @@
-> **Fork based on official v0.2.22.** The `v0.2.22-drainfix` branch carries the scheduling-disable admission checks and the optional account-scoped disconnect API. The scheduling toggle still lets admitted work finish. See [fork behavior](FORK_NOTES.md) and [v0.2.22 port validation](V0.2.22_PORT_VALIDATION.md).
+> **Fork based on official v0.2.26.** `v0.2.26-drainfix` preserves graceful scheduling-disable admission, the explicit account-scoped disconnect API and chained Codex Fast tier/billing consistency. Free Fast customer discounts remain intact. See [fork behavior](FORK_NOTES.md) and [v0.2.26 validation](V0.2.26_PORT_VALIDATION.md).
 >
-> **本分支基于官方 v0.2.22。** 保留关闭调度后的新请求/WS 后续轮次准入检查，以及独立的按账号强断接口；普通调度开关仍允许已准入工作完成。详见 [二开说明](FORK_NOTES.md) 与 [0.2.22 移植验证](V0.2.22_PORT_VALIDATION.md)。
+> **本分支基于官方 v0.2.26。** 保留禁调后拒绝新请求/WS 后续轮次、显式按账号强断，以及串联 Codex Fast 档位与计费一致性；免费 Fast 仍按 Standard 向客户结算。详见 [二开说明](FORK_NOTES.md) 与 [0.2.26 移植验证](V0.2.26_PORT_VALIDATION.md)。
 
 <div align="center">
 
