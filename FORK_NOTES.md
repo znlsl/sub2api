@@ -1,10 +1,14 @@
-# Sub2API v0.2.26 fork: scheduling disable, account disconnect and relay tier billing
+# Sub2API v0.2.27 fork: scheduling disable, account disconnect and relay tier billing
 
-This fork's `v0.2.26-drainfix` branch starts exactly at the official `v0.2.26` tag, commit `9494105c7e350937a61bd78b3f913a5a10867f58`, and ports the three maintained behaviors from `v0.2.25-drainfix`. It does not merge later upstream main. The original three production commits have identical stable patch IDs after the port. The prewarm cancellation ownership fix and earlier regression suites are retained. The only textual conflict was an obsolete frontend layout assertion: the official v0.2.26 test and markup are preserved instead of reverting them to v0.2.25. Older fork branches remain separate and unchanged.
+This fork's `v0.2.27-drainfix` branch starts exactly at official `v0.2.27`, commit `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`, and carries the three maintained behaviors and regression suites from `v0.2.26-drainfix`. It does not merge later upstream main or rewrite older branches.
 
-## Current v0.2.26 validation (2026-11-29)
+## Current v0.2.27 validation (2026-12-02)
 
-See [V0.2.26_PORT_VALIDATION.md](V0.2.26_PORT_VALIDATION.md) for fresh official-versus-fork test results, the interaction audit, release scope and deployment limits. Additional regressions exercise the new tools capability failover together with admission cleanup, incomplete terminal relay tiers, and the GPT-6.2 Astra Free Fast customer-charge contract. No production configuration, database migration or rotation code changes are introduced. The compiled release is identified by its own `BUILD_INFO.json` and `SHA256SUMS`, not the historical hashes below.
+See [V0.2.27_PORT_VALIDATION.md](V0.2.27_PORT_VALIDATION.md) for fresh official-versus-fork results and the conflict/interaction review. This port preserves upstream connection-reset recovery, bounded WS replay history, selected-account moderation, privacy stripping and model-catalog ETag rewriting. New tests exercise these boundaries with cancellation, admission and Fast response tiers. No new production behavior is added beyond the three maintained patches, and no rotation source or database migration is changed. Build metadata identifies the final source commit and artifact hash; historical hashes below do not identify this release.
+
+## Historical v0.2.26 validation (2026-11-29)
+
+See [V0.2.26_PORT_VALIDATION.md](V0.2.26_PORT_VALIDATION.md) for the previous port, including incomplete terminal relaying and the GPT-6.2 Astra Free Fast customer-charge fixture. Backup-retention statements in older validation records describe their historical tasks, not current retention policy.
 
 ## Third maintained patch: chained Codex Fast billing (2026-11-25)
 

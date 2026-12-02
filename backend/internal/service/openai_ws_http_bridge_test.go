@@ -2456,7 +2456,7 @@ func TestProxyOpenAIWSHTTPBridgeTurn_OAuthDefaultEchoMatchesBilling(t *testing.T
 	var received []byte
 	result, err := svc.proxyOpenAIWSHTTPBridgeTurn(
 		context.Background(), c, account, "test-token", payload, len(payload),
-		"gpt-5.5", "", "", "", "", 1,
+		"gpt-5.5", "", "", "", "", 1, nil,
 		func(message []byte) error { received = bytes.Clone(message); return nil },
 	)
 
