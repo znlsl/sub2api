@@ -1,6 +1,6 @@
 # Chained Codex service-tier billing fix
 
-The same behavioral patch is retained on `v0.2.27-drainfix`. Current validation is in [V0.2.27_PORT_VALIDATION.md](V0.2.27_PORT_VALIDATION.md). The base, hashes, counts and release target below describe its original v0.2.25 introduction.
+The same behavioral patch is retained on `v0.2.28-drainfix`. Current validation is in [V0.2.28_PORT_VALIDATION.md](V0.2.28_PORT_VALIDATION.md). The base, hashes, counts and release target below describe its original v0.2.25 introduction.
 
 ## Scope and invariant
 

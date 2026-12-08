@@ -1,6 +1,8 @@
-# 账号强制断开接口（v0.2.27-drainfix）
+# 账号强制断开接口（v0.2.28-drainfix）
 
-本分支基于官方 v0.2.27，保留之前版本的禁调准入与强断接口，另保留独立的 Fast 串联计费补丁。以下强断接口的请求、返回及范围保持不变。原有 `POST /api/v1/admin/accounts/:id/schedulable` 仍然只停止新请求和 WS 后续轮次，允许已经准入的工作完成。当前测试结果见 [V0.2.27_PORT_VALIDATION.md](V0.2.27_PORT_VALIDATION.md)。
+本分支基于官方 v0.2.28，保留之前版本的禁调准入与强断接口，另保留独立的 Fast 串联计费补丁。以下强断接口的请求、返回及范围保持不变。原有 `POST /api/v1/admin/accounts/:id/schedulable` 仍然只停止新请求和 WS 后续轮次，允许已经准入的工作完成。当前测试结果见 [V0.2.28_PORT_VALIDATION.md](V0.2.28_PORT_VALIDATION.md)。
+
+本版还覆盖新版跨平台池选中 OpenAI 账号的委派入口，仍复用同一登记表与准入门。其他平台的强断范围不扩展。
 
 ## 调用
 
