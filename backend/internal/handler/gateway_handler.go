@@ -126,6 +126,8 @@ func NewGatewayHandler(
 // Messages handles Claude API compatible messages endpoint
 // POST /v1/messages
 func (h *GatewayHandler) Messages(c *gin.Context) {
+	accountRequest := gatewayOpenAIAccountRequest{gateway: h.openAIGatewayService, c: c}
+	defer accountRequest.finish()
 	// 从context获取apiKey和user（ApiKeyAuth中间件已设置）
 	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
 	if !ok {
@@ -897,6 +899,16 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			}
 
 			// 3. 获取账号并发槽位
+			if beginErr := accountRequest.begin(account); beginErr != nil {
+				releaseCompositePoolSelection(selection)
+				h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+				if errors.Is(beginErr, service.ErrAccountSchedulingDisabled) {
+					fs.FailedAccountIDs[account.ID] = struct{}{}
+					continue
+				}
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", streamStarted)
+				return
+			}
 			accountReleaseFunc := selection.ReleaseFunc
 			if !selection.Acquired {
 				if selection.WaitPlan == nil {
@@ -949,6 +961,18 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				releaseWait()
 			}
 			// 终检与准入后绑定使用选号结果携带的门（见 responses 同名注释）。
+			if gateErr := accountRequest.check(account); gateErr != nil {
+				if accountReleaseFunc != nil {
+					accountReleaseFunc()
+				}
+				h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+				if errors.Is(gateErr, service.ErrAccountSchedulingDisabled) {
+					fs.FailedAccountIDs[account.ID] = struct{}{}
+					continue
+				}
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", streamStarted)
+				return
+			}
 			admissionCtx := service.ContextWithSelectionProfitGate(c.Request.Context(), selection)
 			latest, vetoed, reason := h.gatewayService.GatewayProfitControlVetoLatest(admissionCtx, account)
 			if vetoed {
@@ -1122,6 +1146,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			if accountReleaseFunc != nil {
 				accountReleaseFunc()
 			}
+			accountRequest.finish()
 			if delegated {
 				h.recordDelegatedCyberPolicyIfMarked(c, currentAPIKey, account, currentSubscription, reqModel, err != nil, attemptBody, clientRequestedUsageFields(c, billingChannelMapping, reqModel, ""))
 			}
@@ -1210,6 +1235,12 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				})
 			}
 
+			if accountRequestWasDisconnected(c.Request.Context()) {
+				if result != nil {
+					submitForwardUsage(result)
+				}
+				return
+			}
 			if err != nil {
 				// Beta policy block: return 400 immediately, no failover
 				var betaBlockedErr *service.BetaBlockedError
@@ -2520,6 +2551,18 @@ func (h *GatewayHandler) CountTokens(c *gin.Context) {
 			excludedAccountIDs = make(map[int64]struct{})
 		}
 		excludedAccountIDs[account.ID] = struct{}{}
+	}
+	accountRequest := gatewayOpenAIAccountRequest{gateway: h.openAIGatewayService, c: c}
+	defer accountRequest.finish()
+	if err := accountRequest.begin(account); err != nil {
+		h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionHash)
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+		return
+	}
+	if err := accountRequest.check(account); err != nil {
+		h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionHash)
+		h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+		return
 	}
 	setOpsSelectedAccount(c, account.ID, account.Platform)
 

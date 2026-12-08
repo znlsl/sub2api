@@ -1,6 +1,6 @@
-> **Fork based on official v0.2.27.** `v0.2.27-drainfix` preserves graceful scheduling-disable admission, the explicit account-scoped disconnect API and chained Codex Fast tier/billing consistency. Free Fast customer discounts remain intact. See [fork behavior](FORK_NOTES.md) and [v0.2.27 validation](V0.2.27_PORT_VALIDATION.md).
+> **Fork based on official v0.2.28.** `v0.2.28-drainfix` preserves graceful scheduling-disable admission, the explicit account-scoped disconnect API and chained Codex Fast tier/billing consistency. Free Fast customer discounts remain intact. See [fork behavior](FORK_NOTES.md) and [v0.2.28 validation](V0.2.28_PORT_VALIDATION.md).
 >
-> **本分支基于官方 v0.2.27。** 保留禁调后拒绝新请求/WS 后续轮次、显式按账号强断，以及串联 Codex Fast 档位与计费一致性；免费 Fast 仍按 Standard 向客户结算。详见 [二开说明](FORK_NOTES.md) 与 [0.2.27 移植验证](V0.2.27_PORT_VALIDATION.md)。
+> **本分支基于官方 v0.2.28。** 保留禁调后拒绝新请求/WS 后续轮次、显式按账号强断，以及串联 Codex Fast 档位与计费一致性；免费 Fast 仍按 Standard 向客户结算。详见 [二开说明](FORK_NOTES.md) 与 [0.2.28 移植验证](V0.2.28_PORT_VALIDATION.md)。
 
 <div align="center">
 

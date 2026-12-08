@@ -21,6 +21,8 @@ import (
 // This converts Responses API requests to Anthropic format, forwards to Anthropic
 // upstream, and converts responses back to Responses format.
 func (h *GatewayHandler) Responses(c *gin.Context) {
+	accountRequest := gatewayOpenAIAccountRequest{gateway: h.openAIGatewayService, c: c}
+	defer accountRequest.finish()
 	streamStarted := false
 
 	requestStart := time.Now()
@@ -401,6 +403,20 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// 4. Acquire account concurrency slot
+		if beginErr := accountRequest.begin(account); beginErr != nil {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			if errors.Is(beginErr, service.ErrAccountSchedulingDisabled) {
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
+			if streamStarted {
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", true)
+			} else {
+				h.responsesErrorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+			}
+			return
+		}
 		accountReleaseFunc := selection.ReleaseFunc
 		if !selection.Acquired {
 			if selection.WaitPlan == nil {
@@ -425,6 +441,22 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		// 终检与准入后绑定必须使用选号结果携带的门：门安装在调度栈的局部
 		// ctx 上（composite/fallback 还可能解析出与入口分组不同的门），直接用
 		// requestCtx 会退化为空操作。
+		if gateErr := accountRequest.check(account); gateErr != nil {
+			if accountReleaseFunc != nil {
+				accountReleaseFunc()
+			}
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			if errors.Is(gateErr, service.ErrAccountSchedulingDisabled) {
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
+			if streamStarted {
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", true)
+			} else {
+				h.responsesErrorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+			}
+			return
+		}
 		admissionCtx := service.ContextWithSelectionProfitGate(requestCtx, selection)
 		latest, vetoed, reason := h.gatewayService.GatewayProfitControlVetoLatest(admissionCtx, account)
 		if vetoed {
@@ -491,7 +523,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		// 池请求的 attempt 局部 ctx 携带选中平台（不写回 requestCtx，否则下一轮
 		// 选号会被 resolved 平台截断池语义）：forward 内的渠道定价作用域与计费
 		// QuotaPlatform 跟随实际平台，对齐 Messages 池 attempt 语义。
-		attemptCtx := requestCtx
+		attemptCtx := c.Request.Context()
 		if isPoolRequest {
 			attemptCtx = compositePoolAttemptContext(attemptCtx, account)
 		}
@@ -532,6 +564,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		if accountReleaseFunc != nil {
 			accountReleaseFunc()
 		}
+		accountRequest.finish()
 		if delegated {
 			h.recordDelegatedCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, body, clientRequestedUsageFields(c, billingChannelMapping, reqModel, ""))
 		}
@@ -599,6 +632,12 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 			})
 		}
 
+		if accountRequestWasDisconnected(c.Request.Context()) {
+			if delegatedResult != nil {
+				submitDelegatedUsage()
+			}
+			return
+		}
 		if err != nil {
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(err, &failoverErr) {
