@@ -994,7 +994,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			// 与计费 QuotaPlatform 都跟随实际平台，不写回 c.Request。
 			forwardCtx := c.Request.Context()
 			if isPoolAttempt {
-				forwardCtx = attemptPolicy.AttemptCtx
+				forwardCtx = compositePoolAttemptContext(forwardCtx, account)
 			}
 			return h.gatewayService.Forward(forwardCtx, c, account, attemptBody)
 		}()
@@ -1668,7 +1668,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			// 计费 QuotaPlatform 跟随实际平台，不写回 c.Request。
 			forwardCtx := c.Request.Context()
 			if isPoolAttemptMsg {
-				forwardCtx = attemptPolicyMsg.AttemptCtx
+				forwardCtx = compositePoolAttemptContext(forwardCtx, account)
 			}
 			return h.gatewayService.ForwardAsAnthropic(forwardCtx, c, account, forwardBody, promptCacheKey, defaultMappedModel)
 		}()
@@ -3587,6 +3587,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		}
 		// 准入完成：门并入连接 ctx，turn 级复核与 failover 重选共用。
 		ctx = admissionCtx
+		// Rebase the attempt after tracking so pool forwarding and preemption
+		// inherit force cancellation without pinning the next selection's platform.
+		wsAttemptCtx = ctx
+		if compositePoolAttemptPolicyApplies(c, apiKey) {
+			wsAttemptCtx = compositePoolAttemptContext(ctx, account)
+		}
 		if wsDecision := checkSelectedAccountModeration(c, account.ID); wsDecision != nil && !wsDecision.AllowNextStage {
 			if accountReleaseFunc != nil {
 				accountReleaseFunc()

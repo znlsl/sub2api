@@ -21,6 +21,8 @@ import (
 // This converts Chat Completions requests to Anthropic format (via Responses format chain),
 // forwards to Anthropic upstream, and converts responses back to Chat Completions format.
 func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
+	accountRequest := gatewayOpenAIAccountRequest{gateway: h.openAIGatewayService, c: c}
+	defer accountRequest.finish()
 	streamStarted := false
 
 	requestStart := time.Now()
@@ -345,6 +347,20 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		}
 
 		// 4. Acquire account concurrency slot
+		if beginErr := accountRequest.begin(account); beginErr != nil {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			if errors.Is(beginErr, service.ErrAccountSchedulingDisabled) {
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
+			if streamStarted {
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", true)
+			} else {
+				h.chatCompletionsErrorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+			}
+			return
+		}
 		accountReleaseFunc := selection.ReleaseFunc
 		if !selection.Acquired {
 			if selection.WaitPlan == nil {
@@ -367,6 +383,22 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 		}
 		// 终检与准入后绑定使用选号结果携带的门（见 responses 同名注释）。
+		if gateErr := accountRequest.check(account); gateErr != nil {
+			if accountReleaseFunc != nil {
+				accountReleaseFunc()
+			}
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			if errors.Is(gateErr, service.ErrAccountSchedulingDisabled) {
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
+			if streamStarted {
+				h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "api_error", "Account unavailable", true)
+			} else {
+				h.chatCompletionsErrorResponse(c, http.StatusServiceUnavailable, "api_error", "Account unavailable")
+			}
+			return
+		}
 		admissionCtx := service.ContextWithSelectionProfitGate(c.Request.Context(), selection)
 		latest, vetoed, reason := h.gatewayService.GatewayProfitControlVetoLatest(admissionCtx, account)
 		if vetoed {
@@ -481,6 +513,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		if accountReleaseFunc != nil {
 			accountReleaseFunc()
 		}
+		accountRequest.finish()
 		if delegated {
 			h.recordDelegatedCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, body, clientRequestedUsageFields(c, billingChannelMapping, reqModel, ""))
 		}
@@ -548,6 +581,12 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 			})
 		}
 
+		if accountRequestWasDisconnected(c.Request.Context()) {
+			if delegatedResult != nil {
+				submitDelegatedUsage()
+			}
+			return
+		}
 		if err != nil {
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(err, &failoverErr) {

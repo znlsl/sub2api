@@ -153,7 +153,7 @@ func (f *platformScopedSchedulerCache) GetSnapshot(_ context.Context, bucket ser
 	return out, true, nil
 }
 
-func newCompositePoolMessagesHarness(t *testing.T, accounts []*service.Account) *compositePoolMessagesHarness {
+func newCompositePoolMessagesHarness(t *testing.T, accounts []*service.Account, concurrency ...*service.ConcurrencyService) *compositePoolMessagesHarness {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -171,6 +171,10 @@ func newCompositePoolMessagesHarness(t *testing.T, accounts []*service.Account) 
 	schedulerSnapshot := service.NewSchedulerSnapshotService(schedulerCache, nil, nil, nil, nil)
 	billingService := service.NewBillingService(cfg, nil)
 
+	var concurrencyService *service.ConcurrencyService
+	if len(concurrency) > 0 {
+		concurrencyService = concurrency[0]
+	}
 	gatewayService := service.NewGatewayService(
 		nil, // accountRepo：调度走 scheduler snapshot
 		&fakeGroupRepo{group: group},
@@ -179,15 +183,19 @@ func newCompositePoolMessagesHarness(t *testing.T, accounts []*service.Account) 
 		nil, // cache：禁用 sticky
 		cfg,
 		schedulerSnapshot,
-		nil, // concurrencyService：负载感知降级
+		concurrencyService, // optional real slot accounting for cancellation regressions
 		billingService,
 		nil, nil, nil, // rateLimitService / billingCacheService / identityService
 		gwUpstream, // httpUpstream：generic Forward / CountTokens 假上游
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
+	accountValues := make([]service.Account, 0, len(accounts))
+	for _, account := range accounts {
+		accountValues = append(accountValues, *account)
+	}
 	openAIGatewayService := service.NewOpenAIGatewayService(
-		nil,
+		&openAIWSFailoverHandlerAccountRepoStub{accounts: accountValues},
 		usageRepo, // usageLogRepo：委派链结果按 OpenAI 计费链入账
 		nil, nil, nil, nil, nil,
 		cfg,

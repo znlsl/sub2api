@@ -1,8 +1,12 @@
-# Sub2API v0.2.27 fork: scheduling disable, account disconnect and relay tier billing
+# Sub2API v0.2.28 fork: scheduling disable, account disconnect and relay tier billing
 
-This fork's `v0.2.27-drainfix` branch starts exactly at official `v0.2.27`, commit `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`, and carries the three maintained behaviors and regression suites from `v0.2.26-drainfix`. It does not merge later upstream main or rewrite older branches.
+This branch starts exactly at official `v0.2.28`, commit `aa5d53fe81509314f371d53e3b3aa6495ac88b00`, and carries the three maintained behaviors from `v0.2.27-drainfix`. It does not merge later main or rewrite older branches.
 
-## Current v0.2.27 validation (2026-12-02)
+## Current v0.2.28 validation (2026-12-08)
+
+See [V0.2.28_PORT_VALIDATION.md](V0.2.28_PORT_VALIDATION.md). The port repairs force-signal propagation through new attempt-local contexts and attaches new cross-family OpenAI forwarding to the same registry and authoritative admission gate. Existing upstream routing, compression, continuation, moderation and billing policies remain. The ordinary toggle stays graceful; the explicit API stays forceful. No rotation source or fork-specific migration changes. Upstream adds migration 243 (two additive monitor-provider CHECK changes), covered by local PostgreSQL verification. Build metadata identifies the release commit/hash; historical records below do not.
+
+## Historical v0.2.27 validation (2026-12-02)
 
 See [V0.2.27_PORT_VALIDATION.md](V0.2.27_PORT_VALIDATION.md) for fresh official-versus-fork results and the conflict/interaction review. This port preserves upstream connection-reset recovery, bounded WS replay history, selected-account moderation, privacy stripping and model-catalog ETag rewriting. New tests exercise these boundaries with cancellation, admission and Fast response tiers. No new production behavior is added beyond the three maintained patches, and no rotation source or database migration is changed. Build metadata identifies the final source commit and artifact hash; historical hashes below do not identify this release.
 
