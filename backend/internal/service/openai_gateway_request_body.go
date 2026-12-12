@@ -1150,21 +1150,24 @@ func (s *OpenAIGatewayService) replaceModelInResponseBody(body []byte, fromModel
 	return body
 }
 
-func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, requestedModel string) (value string, present bool) {
+func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any) (value string, present bool) {
 	if reqBody == nil {
 		return "", false
+	}
+	if effort := latestResponsesInputEffortFromReqBody(reqBody); effort != "" {
+		return normalizeOpenAIReasoningEffort(effort), true
 	}
 
 	// Primary: reasoning.effort
 	if reasoning, ok := reqBody["reasoning"].(map[string]any); ok {
 		if effort, ok := reasoning["effort"].(string); ok {
-			return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+			return normalizeOpenAIReasoningEffort(effort), true
 		}
 	}
 
 	// Fallback: some clients may use a flat field.
 	if effort, ok := reqBody["reasoning_effort"].(string); ok {
-		return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+		return normalizeOpenAIReasoningEffort(effort), true
 	}
 
 	return "", false
@@ -1193,7 +1196,7 @@ func deriveOpenAIReasoningEffortFromModel(model string) string {
 		return ""
 	}
 
-	return normalizeOpenAIReasoningEffortForModel(parts[len(parts)-1], modelID)
+	return normalizeOpenAIReasoningEffort(parts[len(parts)-1])
 }
 
 // deriveOpenAIReasoningEffortFromModelCandidates 依次对每个候选模型做后缀推导，
@@ -2177,12 +2180,15 @@ func isOpenAICodexModel(model string) bool {
 }
 
 func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidates ...string) *string {
-	reasoningEffort := view.ReasoningEffort
+	reasoningEffort := latestResponsesInputEffort(view.body)
+	if reasoningEffort == "" {
+		reasoningEffort = view.ReasoningEffort
+	}
 	if reasoningEffort == "" {
 		reasoningEffort = view.ReasoningEffortTop
 	}
 	if reasoningEffort != "" {
-		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, firstNonEmpty(modelCandidates...))
+		normalized := normalizeOpenAIReasoningEffort(reasoningEffort)
 		if normalized == "" {
 			return nil
 		}
@@ -2196,17 +2202,18 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 	return &value
 }
 
-// extractOpenAIReasoningEffortFromBody 按优先级传入模型候选（如 upstreamModel,
-// billingModel, originalModel）：显式 effort 的模型归一化（max 保留判定）用第一个
-// 非空候选；body 未携带 effort 时的模型后缀推导依次尝试每个候选——OAuth 的
-// normalizeCodexModel 会剥掉 upstreamModel 的 effort 后缀，只有原始模型名还留着。
+// Observe the effective outbound value, not a model-family compatibility guess.
+// Model candidates only supply legacy suffix-based effort when no field exists.
 func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
-	reasoningEffort := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+	reasoningEffort := latestResponsesInputEffort(body)
+	if reasoningEffort == "" {
+		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+	}
 	if reasoningEffort == "" {
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
 	}
 	if reasoningEffort != "" {
-		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, firstNonEmpty(modelCandidates...))
+		normalized := normalizeOpenAIReasoningEffort(reasoningEffort)
 		if normalized == "" {
 			return nil
 		}
@@ -2242,6 +2249,21 @@ func latestResponsesInputEffort(body []byte) string {
 		return true
 	})
 	return latest
+}
+
+func latestResponsesInputEffortFromReqBody(reqBody map[string]any) string {
+	items, _ := reqBody["input"].([]any)
+	for i := len(items) - 1; i >= 0; i-- {
+		item, _ := items[i].(map[string]any)
+		if item["type"] != responsesConfigurationUpdate {
+			continue
+		}
+		reasoning, _ := item["reasoning"].(map[string]any)
+		if effort, _ := reasoning["effort"].(string); strings.TrimSpace(effort) != "" {
+			return strings.TrimSpace(effort)
+		}
+	}
+	return ""
 }
 
 func explicitRequestedReasoningEffortFromBody(body []byte) string {
@@ -2327,9 +2349,9 @@ func CanonicalRequestedReasoningEffortWithFields(body []byte, reasoningEffort, r
 }
 
 // CanonicalRequestedReasoningEffort extracts the client-requested effort before
-// group policy rewriting and before model-family remapping (max -> xhigh).
-// Empty or unknown values return nil. "max" is preserved even for models that
-// later persist "xhigh".
+// group policy rewriting and explicit compatibility transformations.
+// Empty or unknown values return nil. A later real downgrade does not erase
+// the original requested value.
 func CanonicalRequestedReasoningEffort(body []byte, modelCandidates ...string) *string {
 	if raw := explicitRequestedReasoningEffortFromBody(body); raw != "" {
 		return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
@@ -3235,7 +3257,7 @@ func getOpenAIRequestBodyMap(_ *gin.Context, body []byte) (map[string]any, error
 
 // extractOpenAIReasoningEffort 的模型候选语义同 extractOpenAIReasoningEffortFromBody。
 func extractOpenAIReasoningEffort(reqBody map[string]any, modelCandidates ...string) *string {
-	if value, present := getOpenAIReasoningEffortFromReqBody(reqBody, firstNonEmpty(modelCandidates...)); present {
+	if value, present := getOpenAIReasoningEffortFromReqBody(reqBody); present {
 		if value == "" {
 			return nil
 		}
@@ -3264,16 +3286,8 @@ func CanonicalRequestedReasoningEffortFromReqBody(reqBody map[string]any, modelC
 			raw = strings.TrimSpace(effort)
 		}
 	}
-	items, _ := reqBody["input"].([]any)
-	for i := len(items) - 1; i >= 0; i-- {
-		item, _ := items[i].(map[string]any)
-		if item["type"] == responsesConfigurationUpdate {
-			reasoning, _ := item["reasoning"].(map[string]any)
-			if effort, _ := reasoning["effort"].(string); strings.TrimSpace(effort) != "" {
-				raw = effort
-				break
-			}
-		}
+	if latest := latestResponsesInputEffortFromReqBody(reqBody); latest != "" {
+		raw = latest
 	}
 	if raw != "" {
 		return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
@@ -3281,34 +3295,23 @@ func CanonicalRequestedReasoningEffortFromReqBody(reqBody map[string]any, modelC
 	return CanonicalRequestedReasoningEffort(nil, modelCandidates...)
 }
 
+// Usage observation canonicalizes spelling, never the model's supported scale.
+// The existing policy vocabulary keeps max distinct without a model allowlist.
 func normalizeOpenAIReasoningEffort(raw string) string {
-	value := strings.ToLower(strings.TrimSpace(raw))
-	if value == "" {
-		return ""
-	}
-
-	// Normalize separators for "x-high"/"x_high" variants.
-	value = strings.NewReplacer("-", "", "_", "", " ", "").Replace(value)
-
-	switch value {
-	case "none", "minimal", "low", "medium", "high":
-		return value
-	case "xhigh", "extrahigh", "max":
-		return "xhigh"
-	default:
-		// Only store known effort levels for now to keep UI consistent.
-		return ""
-	}
+	return normalizeReasoningEffortMappingSource(raw)
 }
 
-func normalizeOpenAIReasoningEffortForModel(raw, model string) string {
-	if strings.EqualFold(strings.TrimSpace(raw), "none") && openai.IsGPT6SolOrLunaModelSpelling(model) {
-		return "none"
-	}
+// Only actual protocol conversion may use model-family compatibility rules.
+// Never use this helper to describe a request that has already been forwarded.
+func normalizeOpenAICompatReasoningEffortForModel(raw, model string) string {
 	if strings.EqualFold(strings.TrimSpace(raw), "max") && supportsOpenAIReasoningEffortMax(model) {
 		return "max"
 	}
-	return normalizeOpenAIReasoningEffort(raw)
+	value := normalizeOpenAIReasoningEffort(raw)
+	if value == "max" {
+		return "xhigh"
+	}
+	return value
 }
 
 // supportsOpenAIReasoningEffortMax reports model families whose upstream scale

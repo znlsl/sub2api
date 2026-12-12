@@ -317,16 +317,15 @@ func liftResponsesAdditionalTools(requestBody map[string]any) (bool, error) {
 
 // ExtractResponsesReasoningEffortFromBody reads Responses API reasoning.effort
 // and normalizes it for usage logging.
-func ExtractResponsesReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
-	raw := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+func ExtractResponsesReasoningEffortFromBody(body []byte, _ ...string) *string {
+	raw := latestResponsesInputEffort(body)
+	if raw == "" {
+		raw = strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+	}
 	if raw == "" {
 		return nil
 	}
-	model := firstNonEmpty(modelCandidates...)
-	if model == "" {
-		model = strings.TrimSpace(gjson.GetBytes(body, "model").String())
-	}
-	normalized := normalizeOpenAIReasoningEffortForModel(raw, model)
+	normalized := normalizeOpenAIReasoningEffort(raw)
 	if normalized == "" {
 		return nil
 	}

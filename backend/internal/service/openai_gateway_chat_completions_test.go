@@ -1706,7 +1706,7 @@ func TestGPT6ReasoningModeAndSamplingCompatibility(t *testing.T) {
 		require.False(t, gjson.GetBytes(out, "top_logprobs").Exists())
 		require.Equal(t, "reasoning.encrypted_content", gjson.GetBytes(out, "include.0").String())
 		require.Equal(t, "30m", gjson.GetBytes(out, "prompt_cache_options.ttl").String())
-		require.Equal(t, "max", normalizeOpenAIReasoningEffortForModel("max", model))
+		require.Equal(t, "max", normalizeOpenAICompatReasoningEffortForModel("max", model))
 		d := newConfiguredCodexModelDescriptor(model)
 		require.NotNil(t, d.DefaultReasoningLevel)
 		require.Equal(t, "medium", *d.DefaultReasoningLevel)

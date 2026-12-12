@@ -146,7 +146,7 @@ func openAICompatAnthropicReasoningEffort(req *apicompat.AnthropicRequest, upstr
 	if !strings.EqualFold(strings.TrimSpace(req.OutputConfig.Effort), "max") {
 		return convertedEffort
 	}
-	if normalized := normalizeOpenAIReasoningEffortForModel(req.OutputConfig.Effort, upstreamModel); normalized != "" {
+	if normalized := normalizeOpenAICompatReasoningEffortForModel(req.OutputConfig.Effort, upstreamModel); normalized != "" {
 		return normalized
 	}
 	return convertedEffort

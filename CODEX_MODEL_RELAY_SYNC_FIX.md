@@ -1,4 +1,43 @@
-# Fourth maintained patch: Codex model capabilities across relays
+# Fourth maintained patch: Codex model capabilities and truthful outbound effort
+
+## Effort observation follow-up (0.2.28-drainfix.3)
+
+This remains part of the fourth maintained patch, not a fifth feature.
+The native Responses forwarding path in the previous deployed source preserved
+`reasoning.effort=max` in its constructed request but its usage extractor reused
+a model-family compatibility normalizer. For a newly declared model outside
+that list, it recorded `xhigh`. A local transport capture against the exact
+deployed source reproduces this discrepancy for GPT-6.3 while GPT-6.2 preserves
+max. Production usage rows corroborate the recorded discrepancy, but no claim
+is made that historical production outbound bodies were captured.
+
+Observation now uses the existing canonical effort vocabulary, independent of
+model names. Responses body/view/map readers and Chat Completions observation
+retain `max`; effective Responses configuration updates are read consistently.
+Only the explicit Anthropic compatibility converter uses model-family rules.
+The compact converter and real group downgrade/deny/mapping policies are unchanged.
+No request bytes are rewritten to make the logs look correct.
+
+The contract is: native outbound max → persisted max → a single Max in admin
+usage; requested max with a real outbound xhigh → persisted xhigh and Max → XHigh
+in admin usage. The existing user-facing main field is the requested value;
+admin's second field exposes an actual difference. No UI cosmetic override or
+historical usage rewrite is introduced. An explicitly configured max pricing
+multiplier now receives max rather than the incorrectly classified xhigh;
+the pricing rules, Fast tier and Free Fast policy are not changed.
+
+Regression tests capture real constructed HTTP requests (stream/non-stream,
+OAuth/API key), two local HTTP relay hops with RecordUsage and price assertions,
+and real client WebSocket sessions with captured upstream frames in pool and
+passthrough modes. Multi-turn metadata is checked against each turn's outbound
+frame. Additional tests check DTO fields, genuine downgrades, format variants,
+configuration updates and a deliberately unknown model, not a GPT-6.3 whitelist.
+Compatibility and all four maintained behaviors remain regression targets.
+
+This asserts the parameter sent by the gateway, not the provider's hidden
+internal compute policy or a native ARM64 production load-test guarantee.
+The model-capability sync results below are retained as the earlier .2 record;
+the .3 release BUILD_INFO contains its fresh baseline, full tests and build hashes.
 
 ## Root cause and invariant
 

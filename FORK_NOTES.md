@@ -2,11 +2,13 @@
 
 This branch starts exactly at official `v0.2.28`, commit `aa5d53fe81509314f371d53e3b3aa6495ac88b00`, and carries the three maintained behaviors from `v0.2.27-drainfix`, plus the fourth model-capability relay fix added on 2026-12-12. It does not merge later main or rewrite older branches.
 
-## Fourth maintained patch: chained Codex model capabilities (2026-12-12)
+## Fourth maintained patch: chained Codex model capabilities and truthful effort (2026-12-12)
 
 Custom OpenAI API-key accounts now negotiate the upstream Codex model catalog when the ordinary model list lacks capabilities. This preserves upstream-declared reasoning levels, context limits and tool capabilities across another Sub2API group or multiple relays, without hardcoding new model IDs. Ordinary model-list discovery and media IDs are retained. The existing complete-metadata persistence, explicit warnings and registry fallback remain authoritative; optional-protocol failures are logged rather than turned into fabricated capabilities.
 
-See [CODEX_MODEL_RELAY_SYNC_FIX.md](CODEX_MODEL_RELAY_SYNC_FIX.md) for the protocol boundary, regression coverage and release limits. After installing, resync the API-key relay accounts and refresh the client's model catalog. This is synchronization on the existing admin action, not a new background job. No production forwarding, billing, admission, database migration or rotation-source changes are part of this fourth patch. Future ports must retain **four** behavioral requirements until incorporated upstream.
+The same fourth patch also separates outbound effort observation from model-specific protocol conversion. Usage now records the actual outbound `max`, including for newly declared or unknown models, instead of inventing `xhigh` from a built-in family list. Real policy downgrades remain visible as requested Max → outbound XHigh. Existing explicit effort pricing consumes the corrected value; no pricing rule is added.
+
+See [CODEX_MODEL_RELAY_SYNC_FIX.md](CODEX_MODEL_RELAY_SYNC_FIX.md) for the protocol boundary, regression coverage and release limits. After installing, resync the API-key relay accounts and refresh the client's model catalog. This is synchronization on the existing admin action, not a new background job. The effort correction does not rewrite outgoing request bytes or change explicit group/compact/Anthropic compatibility rules. No admission, database migration or rotation-source changes are part of this fourth patch. Future ports must retain **four** behavioral requirements until incorporated upstream.
 
 ## Original v0.2.28 port validation (2026-12-08)
 

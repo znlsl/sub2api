@@ -30,7 +30,7 @@ func TestGPT61TerraIdentityAndEffort(t *testing.T) {
 		require.Equal(t, "gpt-6.1-terra", normalizeCodexModel(model))
 		require.Equal(t, "gpt-6.1-terra", normalizeKnownOpenAICodexModel(model))
 		require.Equal(t, "gpt-6.1-terra", NormalizeOpenAICompatRequestedModel(model))
-		require.Equal(t, effort, normalizeOpenAIReasoningEffortForModel(effort, model))
+		require.Equal(t, effort, normalizeOpenAICompatReasoningEffortForModel(effort, model))
 		request := &apicompat.AnthropicRequest{Model: model}
 		applyOpenAICompatModelNormalization(request)
 		require.Equal(t, "gpt-6.1-terra", request.Model)

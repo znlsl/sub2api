@@ -37,16 +37,16 @@ func TestExtractOpenAIReasoningEffortFromBodyModelCandidates(t *testing.T) {
 			want:       "max",
 		},
 		{
-			name:       "显式 max 用第一个非空候选（映射后模型）判定",
+			name:       "显式 max 不受映射后模型影响",
 			body:       bodyWithMax,
 			candidates: []string{"gpt-5.6-sol", "sol"},
 			want:       "max",
 		},
 		{
-			name:       "显式 max 非 5.6 首候选仍折叠为 xhigh",
+			name:       "显式 max 非 5.6 首候选也记录真实值",
 			body:       bodyWithMax,
 			candidates: []string{"gpt-5.4", "sol"},
-			want:       "xhigh",
+			want:       "max",
 		},
 		{
 			name:       "所有候选均无后缀时返回 nil",
