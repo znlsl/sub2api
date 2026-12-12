@@ -447,6 +447,7 @@ func TestAccountHandlerSyncUpstreamModelsPreviewUsesProvidedModelMapping(t *test
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"error":"not found"}`)),
 		},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -545,6 +546,7 @@ func TestAccountHandlerSyncUpstreamModels_MetadataEnrichmentFailureReturnsWarnin
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"data":[{"id":"x-preview-f-free"}]}`)),
 		},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{
 			StatusCode: http.StatusBadGateway,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -602,5 +604,41 @@ func TestAccountHandlerGetAvailableModels_TypeSafeOnlyReturnsJev(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 		require.Len(t, resp.Data, 1)
 		require.Equal(t, "jev-latest", resp.Data[0].ID)
+	}
+}
+
+// Both edit-existing and create-preview use the same capability discovery path.
+func TestAccountHandlerSyncUpstreamModelsRelaysCodexCapabilities(t *testing.T) {
+	for _, preview := range []bool{false, true} {
+		name, path, requestBody := "existing", "/api/v1/admin/accounts/48/models/sync-upstream", ""
+		if preview {
+			name, path = "preview", "/api/v1/admin/accounts/models/sync-upstream-preview"
+			requestBody = `{"platform":"openai","type":"apikey","base_url":"https://relay.example/v1","api_key":"fixture-key"}`
+		}
+		t.Run(name, func(t *testing.T) {
+			svc := &availableModelsAdminService{stubAdminService: newStubAdminService(), account: service.Account{
+				ID: 48, Platform: service.PlatformOpenAI, Type: service.AccountTypeAPIKey, Status: service.StatusActive,
+				Credentials: map[string]any{"api_key": "fixture-key", "base_url": "https://relay.example/v1"},
+			}}
+			upstream := &syncUpstreamHTTPUpstream{responses: []*http.Response{
+				{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"gpt-99-fixture"},{"id":"gpt-image-1"}]}`))},
+				{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"models":[{"slug":"gpt-99-fixture","supported_reasoning_levels":[{"effort":"low"},{"effort":"persistent"}],"default_reasoning_level":"low","input_modalities":["text","image"],"context_window":256000}]}`))},
+			}}
+			router := setupSyncUpstreamModelsRouter(svc, upstream)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(requestBody))
+			req.Header.Set("Content-Type", "application/json")
+			router.ServeHTTP(rec, req)
+			require.Equal(t, http.StatusOK, rec.Code)
+			var response struct {
+				Data service.UpstreamModelCatalog `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
+			require.Empty(t, upstream.responses)
+			require.Empty(t, response.Data.Warnings)
+			require.ElementsMatch(t, []string{"gpt-99-fixture", "gpt-image-1"}, response.Data.Models)
+			require.Equal(t, []string{"low", "persistent"}, response.Data.Metadata["gpt-99-fixture"].SupportedReasoningLevels)
+			require.Equal(t, int64(256000), response.Data.Metadata["gpt-99-fixture"].ContextWindow)
+		})
 	}
 }
