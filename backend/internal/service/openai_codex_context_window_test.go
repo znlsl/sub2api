@@ -127,6 +127,7 @@ func TestCodexContextWindowRegistryEnrichment(t *testing.T) {
 					Body: io.NopCloser(strings.NewReader(fmt.Sprintf(
 						`{"data":[{"id":"gpt-6-astra",%s}]}`, tc.fields))),
 				},
+				{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 				{
 					StatusCode: http.StatusOK,
 					Body: io.NopCloser(strings.NewReader(`{"provider":{
@@ -144,7 +145,8 @@ func TestCodexContextWindowRegistryEnrichment(t *testing.T) {
 			catalog, err := syncer.SyncUpstreamModelCatalog(context.Background(), &account)
 			require.NoError(t, err)
 			require.Empty(t, catalog.Warnings)
-			require.Len(t, upstream.requests, 2)
+			require.Len(t, upstream.requests, 3)
+			require.Equal(t, "codex", upstream.requests[1].URL.Query().Get("format"))
 			model := codexContextWindowManifest(t, []Account{account})
 			require.EqualValues(t, tc.wantWindow, model["context_window"])
 			require.EqualValues(t, tc.wantMax, model["max_context_window"])
