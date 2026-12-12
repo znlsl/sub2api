@@ -1,4 +1,34 @@
-# Fourth maintained patch: Codex model capabilities across relays
+# Fourth maintained requirement: Codex relay capabilities and effective effort
+
+## v0.2.29 port
+
+This port retains the previous API-key discovery negotiation when ordinary model
+lists omit capabilities. It reuses the official v0.2.29 Persistent catalog value
+and description, GPT-6.3 templates, pricing, sampling cleanup and reasoning policy.
+It does not restore the old positive list for max-capable models. The official
+legacy model conversion still applies on actual conversion and suffix inference.
+
+For explicitly forwarded fields, usage is an observation rather than another
+compatibility transform. Active configuration updates take precedence over the
+top-level cache prefix. The policy and raw observation use the same recognized
+update selector, so a stale entry or a trailing bogus string does not supersede a
+known effective effort. Unknown-only values are not assigned a guessed fixed
+effort. An error writing a required active policy update is returned, not hidden.
+
+The Chat bridge reads the final outgoing Responses body. The opposite fallback
+reads the converted Chat request: its wire format lacks the Responses input
+history, so a discarded update must not be reported as forwarded. The upstream
+conversion itself is not changed. For example, top-level low with an in-turn
+max update remains max on native Responses but the stock forced Chat fallback
+sends low; the admin details expose the difference instead of inventing max.
+
+Existing configured per-effort pricing sees the corrected value. Neither
+client-selected effort nor the upstream's internal computation is inferred from
+the model name when explicit outbound effort is available. No history rewrite,
+new automatic sync timer, database migration or production UI override.
+
+The historical sync description below concerns the original fourth patch.
+See [current validation](V0.2.29_PORT_VALIDATION.md) for this release.
 
 ## Root cause and invariant
 

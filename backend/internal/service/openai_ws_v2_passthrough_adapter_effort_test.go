@@ -28,7 +28,7 @@ func TestWSPassthroughUsageMeta_InitFromFirstFrame_LegacyMax(t *testing.T) {
 
 	got := meta.reasoningEffort.Load()
 	require.NotNil(t, got)
-	require.Equal(t, "xhigh", *got)
+	require.Equal(t, "max", *got, "unchanged outgoing max must not be reported as xhigh")
 	requested := meta.requestedReasoningEffort.Load()
 	require.NotNil(t, requested)
 	require.Equal(t, "max", *requested, "usage should keep the pre-mapping requested effort")

@@ -1,6 +1,6 @@
-> **Fork based on official v0.2.28.** `v0.2.28-drainfix` preserves graceful scheduling-disable admission, the explicit account-scoped disconnect API, chained Codex Fast tier/billing consistency and upstream model capabilities across relays. Free Fast customer discounts remain intact. See [fork behavior](FORK_NOTES.md), [model capability sync](CODEX_MODEL_RELAY_SYNC_FIX.md) and [original v0.2.28 port validation](V0.2.28_PORT_VALIDATION.md).
+> **Fork based on official v0.2.29.** `v0.2.29-drainfix` retains graceful admission, explicit account disconnect, chained Codex Fast billing, and relay model capabilities with accurate outbound effort observation. See [port validation](V0.2.29_PORT_VALIDATION.md) and [maintained behaviors](FORK_NOTES.md).
 >
-> **本分支基于官方 v0.2.28，维护四项修改。** 禁调后拒绝新请求/WS 后续轮次、显式按账号强断、串联 Codex Fast 档位与计费一致性，以及串联同步模型思考档位等能力；免费 Fast 仍按 Standard 向客户结算。详见 [二开说明](FORK_NOTES.md) 与 [模型能力同步修复](CODEX_MODEL_RELAY_SYNC_FIX.md)。
+> **基于官方 v0.2.29，维护四项需求。** 禁调后停止新 HTTP 请求和 WS 后续轮次、按账号显式强断、串联 Fast 计费（保留免费 Fast），以及串联模型能力同步与真实出站推理档位记录。详见[移植验证](V0.2.29_PORT_VALIDATION.md)与[二开说明](FORK_NOTES.md)。
 
 <div align="center">
 

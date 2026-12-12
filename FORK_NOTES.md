@@ -1,8 +1,13 @@
-# Sub2API v0.2.28 fork: admission, disconnect, relay billing and model capabilities
+# Sub2API v0.2.29 fork: four maintained requirements
 
-This branch starts exactly at official `v0.2.28`, commit `aa5d53fe81509314f371d53e3b3aa6495ac88b00`, and carries the three maintained behaviors from `v0.2.27-drainfix`, plus the fourth model-capability relay fix added on 2026-12-12. It does not merge later main or rewrite older branches.
+Base: official `v0.2.29`, `b0d97176144fddc6e860a011bb43e10397650165`. Previous fork: `v0.2.28-drainfix`, `6b390902b727aa435b2c3dd58c4ac12e4f5a79df`. No later main. [Validation and boundaries](V0.2.29_PORT_VALIDATION.md).
 
-## Fourth maintained patch: chained Codex model capabilities (2026-12-12)
+1. Disabling scheduling closes admission after slot acquisition, including new turns on an open WebSocket, without aborting work already admitted.
+2. The explicit administrator disconnect operation cancels the selected account's tracked OpenAI work and upstream connections in the current instance. A drain receipt is distinct from a cancellation signal.
+3. Chained Codex Fast billing remains correct on existing relay setups, without enabling v0.2.29's optional API-key billing setting. The upstream option remains available and its default and scope are unchanged. Real flex/public API downgrades and Free Fast customer discounts remain in effect.
+4. [Model capabilities and outbound effort](CODEX_MODEL_RELAY_SYNC_FIX.md) are one maintained requirement. Preserve upstream catalog negotiation for newly declared models and audit the effective outgoing effort, including active turn updates. Keep v0.2.29's GPT-6.3 metadata, pricing, sampling cleanup, Persistent enforcement, family-specific protocol conversion and explicit policy decisions.
+
+## Historical v0.2.28 capability sync (.2, before the effort follow-up)
 
 Custom OpenAI API-key accounts now negotiate the upstream Codex model catalog when the ordinary model list lacks capabilities. This preserves upstream-declared reasoning levels, context limits and tool capabilities across another Sub2API group or multiple relays, without hardcoding new model IDs. Ordinary model-list discovery and media IDs are retained. The existing complete-metadata persistence, explicit warnings and registry fallback remain authoritative; optional-protocol failures are logged rather than turned into fabricated capabilities.
 
