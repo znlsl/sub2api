@@ -528,6 +528,7 @@ func TestSyncUpstreamModelCatalogEnrichesOpenCodeIDOnlyListAndPersistsSnapshot(t
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"object":"list","data":[{"id":"x-preview-f-free","object":"model"}]}`)),
 		},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -574,13 +575,14 @@ func TestSyncUpstreamModelCatalogEnrichesOpenCodeIDOnlyListAndPersistsSnapshot(t
 	catalog, err := svc.SyncUpstreamModelCatalog(context.Background(), account)
 	require.NoError(t, err)
 	require.Equal(t, []string{"x-preview-f-free"}, catalog.Models)
-	require.Len(t, upstream.requests, 2)
+	require.Len(t, upstream.requests, 3)
+	require.Equal(t, "codex", upstream.requests[1].URL.Query().Get("format"))
 	require.Equal(t, "https://opencode.ai/zen/v1/models", upstream.requests[0].URL.String())
 	require.Equal(t, []string{"account-secret"}, headerValuesEqualFold(upstream.requests[0].Header, "X-Custom-Account-Header"))
-	require.Equal(t, modelsDevRegistryURL, upstream.requests[1].URL.String())
-	require.Empty(t, upstream.requests[1].Header.Get("Authorization"))
-	require.Empty(t, upstream.requests[1].Header.Get("x-api-key"))
-	require.Empty(t, headerValuesEqualFold(upstream.requests[1].Header, "X-Custom-Account-Header"))
+	require.Equal(t, modelsDevRegistryURL, upstream.requests[2].URL.String())
+	require.Empty(t, upstream.requests[2].Header.Get("Authorization"))
+	require.Empty(t, upstream.requests[2].Header.Get("x-api-key"))
+	require.Empty(t, headerValuesEqualFold(upstream.requests[2].Header, "X-Custom-Account-Header"))
 
 	metadata := catalog.Metadata["x-preview-f-free"]
 	require.Equal(t, "Ox Alpha Free (Unlimited)", metadata.DisplayName)
@@ -610,6 +612,7 @@ func TestSyncUpstreamModelCatalogUsesConfiguredModelsWhenListEndpointUnsupported
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"error":"not found"}`)),
 		},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -656,9 +659,10 @@ func TestSyncUpstreamModelCatalogUsesConfiguredModelsWhenListEndpointUnsupported
 	require.Contains(t, account.GetUpstreamModelMetadataSnapshot().Models, "old-live-model", "an unavailable model-list endpoint is not evidence of removal")
 	require.Equal(t, []string{"glm-5.3"}, catalog.Models)
 	require.Empty(t, catalog.Warnings)
-	require.Len(t, upstream.requests, 2)
+	require.Len(t, upstream.requests, 3)
+	require.Equal(t, "codex", upstream.requests[1].URL.Query().Get("format"))
 	require.Equal(t, "https://provider.example/v1/models", upstream.requests[0].URL.String())
-	require.Equal(t, modelsDevRegistryURL, upstream.requests[1].URL.String())
+	require.Equal(t, modelsDevRegistryURL, upstream.requests[2].URL.String())
 	metadata := catalog.Metadata["glm-5.3"]
 	require.Equal(t, []string{"low", "medium", "high"}, metadata.SupportedReasoningLevels)
 	require.Equal(t, []string{"text"}, metadata.InputModalities)
@@ -853,6 +857,7 @@ func TestSyncUpstreamModelCatalogClassifiesSnapshotPersistenceFailureAsInternal(
 func TestSyncUpstreamModelCatalogDoesNotOverwriteSnapshotWhenRegistryFails(t *testing.T) {
 	upstream := &httpUpstreamRecorder{responses: []*http.Response{
 		{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"x-preview-f-free"}]}`))},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{StatusCode: http.StatusBadGateway, Body: io.NopCloser(strings.NewReader(`{"error":"unavailable"}`))},
 	}}
 	repo := &upstreamModelMetadataRepoStub{}
@@ -881,6 +886,7 @@ func TestSyncUpstreamModelCatalogDoesNotPersistPartialMetadataWhenRegistryFails(
 			"id":"partially-described-model",
 			"display_name":"Partial Model"
 		}]}`))},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{StatusCode: http.StatusBadGateway, Body: io.NopCloser(strings.NewReader(`{"error":"unavailable"}`))},
 	}}
 	repo := &upstreamModelMetadataRepoStub{}
@@ -1169,6 +1175,7 @@ func TestSyncUpstreamModelCatalogPersistsCompleteModelsWhenSomeRemainIncomplete(
 				}
 			]}`)),
 		},
+		{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"Codex discovery not supported"}`))},
 		{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},

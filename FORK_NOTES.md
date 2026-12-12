@@ -1,8 +1,14 @@
-# Sub2API v0.2.28 fork: scheduling disable, account disconnect and relay tier billing
+# Sub2API v0.2.28 fork: admission, disconnect, relay billing and model capabilities
 
-This branch starts exactly at official `v0.2.28`, commit `aa5d53fe81509314f371d53e3b3aa6495ac88b00`, and carries the three maintained behaviors from `v0.2.27-drainfix`. It does not merge later main or rewrite older branches.
+This branch starts exactly at official `v0.2.28`, commit `aa5d53fe81509314f371d53e3b3aa6495ac88b00`, and carries the three maintained behaviors from `v0.2.27-drainfix`, plus the fourth model-capability relay fix added on 2026-12-12. It does not merge later main or rewrite older branches.
 
-## Current v0.2.28 validation (2026-12-08)
+## Fourth maintained patch: chained Codex model capabilities (2026-12-12)
+
+Custom OpenAI API-key accounts now negotiate the upstream Codex model catalog when the ordinary model list lacks capabilities. This preserves upstream-declared reasoning levels, context limits and tool capabilities across another Sub2API group or multiple relays, without hardcoding new model IDs. Ordinary model-list discovery and media IDs are retained. The existing complete-metadata persistence, explicit warnings and registry fallback remain authoritative; optional-protocol failures are logged rather than turned into fabricated capabilities.
+
+See [CODEX_MODEL_RELAY_SYNC_FIX.md](CODEX_MODEL_RELAY_SYNC_FIX.md) for the protocol boundary, regression coverage and release limits. After installing, resync the API-key relay accounts and refresh the client's model catalog. This is synchronization on the existing admin action, not a new background job. No production forwarding, billing, admission, database migration or rotation-source changes are part of this fourth patch. Future ports must retain **four** behavioral requirements until incorporated upstream.
+
+## Original v0.2.28 port validation (2026-12-08)
 
 See [V0.2.28_PORT_VALIDATION.md](V0.2.28_PORT_VALIDATION.md). The port repairs force-signal propagation through new attempt-local contexts and attaches new cross-family OpenAI forwarding to the same registry and authoritative admission gate. Existing upstream routing, compression, continuation, moderation and billing policies remain. The ordinary toggle stays graceful; the explicit API stays forceful. No rotation source or fork-specific migration changes. Upstream adds migration 243 (two additive monitor-provider CHECK changes), covered by local PostgreSQL verification. Build metadata identifies the release commit/hash; historical records below do not.
 
@@ -18,7 +24,7 @@ See [V0.2.26_PORT_VALIDATION.md](V0.2.26_PORT_VALIDATION.md) for the previous po
 
 The branch now also normalizes Codex OAuth client-facing `service_tier` declarations to the final outbound processing tier when the Codex echo is `default`, `auto` or missing. This prevents an API-key relay, including a loopback relay into another group on the same instance, from mistaking that placeholder for a genuine Standard downgrade. It does not change the canonical billing rules, raw upstream observations, group multipliers, Free Fast discounts or public API downgrade handling.
 
-See [SERVICE_TIER_RELAY_FIX.md](SERVICE_TIER_RELAY_FIX.md) for the causal chain, HTTP/WS boundaries, upstream PR provenance and historical v0.2.25 validation. The graceful scheduling toggle and explicit disconnect endpoint retain their original behavior. No new configuration switch, database migration or `multi_browser_rotation` change is required. Future upstream ports must retain these three behavioral requirements until each is incorporated upstream; do not apply an already-merged patch twice.
+See [SERVICE_TIER_RELAY_FIX.md](SERVICE_TIER_RELAY_FIX.md) for the causal chain, HTTP/WS boundaries, upstream PR provenance and historical v0.2.25 validation. The graceful scheduling toggle and explicit disconnect endpoint retain their original behavior. No new configuration switch, database migration or `multi_browser_rotation` change is required. Future upstream ports must retain these three behavioral requirements and the fourth capability-sync requirement above until each is incorporated upstream; do not apply an already-merged patch twice.
 
 ## Behavior
 
