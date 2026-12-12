@@ -1155,20 +1155,23 @@ func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, requestedModel 
 		return "", false
 	}
 
+	if requestedModel == "" {
+		requestedModel, _ = reqBody["model"].(string)
+	}
 	if effort := latestResponsesInputEffortFromMap(reqBody, recognizedResponsesEffort(requestedModel)); effort != "" {
-		return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+		return normalizeReasoningEffortMappingSource(effort), true
 	}
 
 	// Primary: reasoning.effort
 	if reasoning, ok := reqBody["reasoning"].(map[string]any); ok {
 		if effort, ok := reasoning["effort"].(string); ok {
-			return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+			return normalizeReasoningEffortMappingSource(effort), true
 		}
 	}
 
 	// Fallback: some clients may use a flat field.
 	if effort, ok := reqBody["reasoning_effort"].(string); ok {
-		return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+		return normalizeReasoningEffortMappingSource(effort), true
 	}
 
 	return "", false
@@ -2201,8 +2204,7 @@ func isOpenAICodexModel(model string) bool {
 }
 
 func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidates ...string) *string {
-	model := firstNonEmpty(modelCandidates...)
-	_, reasoningEffort := latestResponsesInputEffort(view.body, recognizedResponsesEffort(model))
+	reasoningEffort := observedResponsesUpdate(view.body, firstNonEmpty(modelCandidates...))
 	if reasoningEffort == "" {
 		reasoningEffort = view.ReasoningEffort
 	}
@@ -2210,7 +2212,7 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 		reasoningEffort = view.ReasoningEffortTop
 	}
 	if reasoningEffort != "" {
-		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, model)
+		normalized := normalizeReasoningEffortMappingSource(reasoningEffort)
 		if normalized == "" {
 			return nil
 		}
@@ -2224,13 +2226,10 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 	return &value
 }
 
-// extractOpenAIReasoningEffortFromBody 按优先级传入模型候选（如 upstreamModel,
-// billingModel, originalModel）：显式 effort 的模型归一化（max 保留判定）用第一个
-// 非空候选；body 未携带 effort 时的模型后缀推导依次尝试每个候选——OAuth 的
-// normalizeCodexModel 会剥掉 upstreamModel 的 effort 后缀，只有原始模型名还留着。
+// Usage observes the explicit wire value. Only protocol conversion and
+// suffix inference may translate max to xhigh on legacy models.
 func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
-	model := firstNonEmpty(modelCandidates...)
-	_, reasoningEffort := latestResponsesInputEffort(body, recognizedResponsesEffort(model))
+	reasoningEffort := observedResponsesUpdate(body, firstNonEmpty(modelCandidates...))
 	if reasoningEffort == "" {
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
 	}
@@ -2238,7 +2237,7 @@ func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
 	}
 	if reasoningEffort != "" {
-		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, model)
+		normalized := normalizeReasoningEffortMappingSource(reasoningEffort)
 		if normalized == "" {
 			return nil
 		}
@@ -2262,6 +2261,16 @@ func recognizedResponsesEffort(model string) func(string) bool {
 	}
 }
 
+// Keep unknown-only updates distinct from missing updates: falling back to
+// a pinned prefix would report a fixed effort that may no longer be active.
+func observedResponsesUpdate(body []byte, model string) string {
+	if model == "" && (bytes.Contains(body, []byte(responsesConfigurationUpdate)) || JSONMayEscapePlainASCII(body)) {
+		model = gjson.GetBytes(body, "model").Str
+	}
+	_, effort := latestResponsesInputEffort(body, recognizedResponsesEffort(model))
+	return effort
+}
+
 // Responses clients can pin the top-level effort for prompt caching. Return the
 // index as well so policy only rewrites the active update, leaving history intact.
 func latestResponsesInputEffort(body []byte, accept func(string) bool) (int, string) {
@@ -2276,8 +2285,12 @@ func latestResponsesInputEffort(body []byte, accept func(string) bool) (int, str
 	var latest string
 	input.ForEach(func(_, item gjson.Result) bool {
 		if item.Get("type").Str == responsesConfigurationUpdate {
-			if effort := strings.TrimSpace(item.Get("reasoning.effort").Str); effort != "" && (accept == nil || accept(effort)) {
+			effort := strings.TrimSpace(item.Get("reasoning.effort").Str)
+			if effort != "" && (accept == nil || accept(effort)) {
 				lastIdx, latest = idx, effort
+			} else if lastIdx < 0 && effort != "" {
+				// A negative index always means there is nothing for policy to rewrite.
+				latest = effort
 			}
 		}
 		idx++
@@ -3343,6 +3356,7 @@ func CanonicalRequestedReasoningEffortFromReqBody(reqBody map[string]any, modelC
 
 func latestResponsesInputEffortFromMap(reqBody map[string]any, accept func(string) bool) string {
 	items, _ := reqBody["input"].([]any)
+	var unknown string
 	for i := len(items) - 1; i >= 0; i-- {
 		item, _ := items[i].(map[string]any)
 		if item["type"] != responsesConfigurationUpdate {
@@ -3350,11 +3364,18 @@ func latestResponsesInputEffortFromMap(reqBody map[string]any, accept func(strin
 		}
 		reasoning, _ := item["reasoning"].(map[string]any)
 		raw, _ := reasoning["effort"].(string)
-		if effort := strings.TrimSpace(raw); effort != "" && (accept == nil || accept(effort)) {
+		effort := strings.TrimSpace(raw)
+		if effort == "" {
+			continue
+		}
+		if accept == nil || accept(effort) {
 			return effort
 		}
+		if unknown == "" {
+			unknown = effort
+		}
 	}
-	return ""
+	return unknown
 }
 
 func normalizeOpenAIReasoningEffortForModel(raw, model string) string {

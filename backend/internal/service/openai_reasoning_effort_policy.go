@@ -635,10 +635,11 @@ func applyReasoningEffortPolicy(body []byte, modelOverride, maxEffort string, ma
 		}
 		if mutated {
 			updated, err := sjson.SetBytes(result, fmt.Sprintf("input.%d.reasoning.effort", lastIdx), effective)
-			if err == nil {
-				result = updated
-				changed = true
+			if err != nil {
+				return body, false, err
 			}
+			result = updated
+			changed = true
 		}
 	}
 

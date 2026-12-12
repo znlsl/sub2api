@@ -263,5 +263,36 @@ func TestUpstreamCodexRelayOrdinaryContract(t *testing.T) {
 	raw, err := standardOpenAIModelsBody([]byte(codexRelayRichManifest), true)
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "supported_reasoning_levels", "standard model lists stay minimal")
-	require.NotContains(t, string(raw), "context_window")
+	// v0.2.30 publishes the window sizes but still omits Codex-only capabilities.
+	require.JSONEq(t, `{"object":"list","data":[{
+		"id":"gpt-99-fixture","object":"model","created":0,"owned_by":"openai",
+		"context_window":256000,"max_context_window":512000
+	}]}`, string(raw))
+}
+
+func TestUpstreamCodexRelayWindowOnlyListStillNeedsEfforts(t *testing.T) {
+	ordinary, err := standardOpenAIModelsBody([]byte(codexRelayRichManifest), true)
+	require.NoError(t, err)
+	var formats []string
+	upstream := codexRelayCatalogUpstream{do: func(req *http.Request) (*http.Response, error) {
+		format := req.URL.Query().Get("format")
+		formats = append(formats, format)
+		body := string(ordinary)
+		if format == "codex" {
+			body = codexRelayRichManifest
+		}
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+	}}
+	svc, _ := newCodexRelaySyncFixture(upstream)
+	account := codexRelayTestAccount("https://relay.invalid")
+	catalog, err := svc.SyncUpstreamModelCatalog(context.Background(), account)
+	require.NoError(t, err)
+	require.Empty(t, catalog.Warnings)
+	require.Equal(t, []string{"", "codex"}, formats)
+	snapshot := account.GetUpstreamModelMetadataSnapshot()
+	require.NotNil(t, snapshot)
+	model := snapshot.Models[codexRelayFutureModel]
+	require.Equal(t, int64(256000), model.ContextWindow)
+	require.Equal(t, int64(512000), model.MaxContextWindow)
+	require.Equal(t, []string{"low", "high", "persistent"}, model.SupportedReasoningLevels)
 }

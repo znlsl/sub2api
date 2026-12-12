@@ -333,6 +333,24 @@ func f64Ptr(value float64) *float64 {
 	return &value
 }
 
+// Max must not be a cosmetic override: a real policy downgrade stays visible.
+func TestUsageLogFromServiceAdmin_ForwardedMaxTruth(t *testing.T) {
+	for _, sent := range []string{"max", "xhigh"} {
+		t.Run(sent, func(t *testing.T) {
+			requested := "max"
+			log := &service.UsageLog{Model: "gpt-6.3-astra", RequestedReasoningEffort: &requested, ReasoningEffort: &sent}
+			got := UsageLogFromServiceAdmin(log)
+			require.Equal(t, "max", *got.ReasoningEffort)
+			if sent == requested {
+				require.Nil(t, got.UpstreamReasoningEffort)
+			} else {
+				require.Equal(t, "xhigh", *got.UpstreamReasoningEffort)
+			}
+			require.Equal(t, sent, *log.ReasoningEffort, "DTO must not overwrite persisted outbound truth")
+		})
+	}
+}
+
 func TestUsageLogApplyResponseModel(t *testing.T) {
 	t.Parallel()
 
